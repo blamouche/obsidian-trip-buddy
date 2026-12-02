@@ -8,6 +8,8 @@ Chaque version publiée est disponible en téléchargement, prête à ouvrir dan
 
 ## [Non publié]
 
+## [1.5.1] - 2026-12-02
+
 ### Modifié
 - Accueil : les rubriques masquées du menu principal disparaissent aussi de la page d'accueil (tuile, carte, étapes du jour, boutons Journal et Dépense de la journée en cours).
 
