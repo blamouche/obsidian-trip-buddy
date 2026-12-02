@@ -6111,7 +6111,7 @@ class DashboardBlock extends TBBlock {
   mount() {
     this.root.addClass('tb-dash');
     this.top = this.root.createDiv();
-    const mapCard = this.root.createDiv('tb-card tb-dash-map');
+    const mapCard = (this.mapCard = this.root.createDiv('tb-card tb-dash-map'));
     const mh = mapCard.createDiv('tb-card-title tb-row');
     mh.createSpan({ text: '🗺️ Tous les lieux' });
     mh.createDiv('tb-grow');
@@ -6138,6 +6138,9 @@ class DashboardBlock extends TBBlock {
       cats.forEach((c) => { packing.total += c.items.length; packing.done += c.items.filter((i) => i.checked).length; });
     }
     const docs = this.app.vault.getFiles().filter((f) => f.path.startsWith(normalizePath(s.folders.documents) + '/') && f.extension !== 'md').length;
+    // rubriques masquées du menu principal : leurs blocs disparaissent aussi de l'accueil
+    const hidden = this.plugin.navHidden();
+    const shown = (key) => !hidden.has(key);
     r.empty();
 
     /* ---- héros */
@@ -6196,8 +6199,9 @@ class DashboardBlock extends TBBlock {
     const budget = Number(s.trip.budget) || s.expenseCategories.reduce((a, c) => a + (Number(c.budget) || 0), 0);
     const poiDone = pois.filter((p) => p.done).length;
     const planned = progs.filter((p) => p.steps.length).length;
-    const tiles = r.createDiv('tb-tiles');
+    const tiles = NAV_ITEMS.some(([k]) => k !== 'home' && shown(k)) ? r.createDiv('tb-tiles') : null;
     const tile = (key, icon, label, stat, ratio) => {
+      if (!tiles || !shown(key)) return;
       const t = tiles.createEl('a', { cls: 'tb-tile', href: '#' });
       t.createDiv({ cls: 'tb-tile-ico', text: icon });
       t.createDiv({ cls: 'tb-tile-lbl', text: label });
@@ -6248,31 +6252,36 @@ class DashboardBlock extends TBBlock {
       U.button(act, 'Masquer', 'tb-btn-link', async () => { s.display.aiPromo = false; await this.plugin.saveSettings(); });
     }
 
-    /* ---- journée en cours */
+    /* ---- journée en cours (programme du jour, raccourcis journal et dépense) */
     const day = d.currentDay();
-    const prog = d.programmeFor(day);
-    const card = r.createDiv('tb-card tb-dash-day');
-    const th = card.createDiv('tb-card-title tb-row');
-    th.createSpan({ text: (day === U.todayISO() ? '☀️ Aujourd’hui — ' : '🗓️ ') + U.cap(U.fmtMedium(day)) + (prog && prog.title ? ` · ${prog.title}` : '') });
-    th.createDiv('tb-grow');
-    U.button(th, '✍️ Journal', 'tb-btn-sm', () => this.plugin.openJournal(day));
-    U.button(th, '💸 Dépense', 'tb-btn-sm', () => new ExpenseModal(this.plugin).open());
-    if (prog && prog.steps.length) {
-      const list = card.createDiv('tb-mini-steps');
-      prog.steps.forEach((st, i) => {
-        const it = list.createDiv('tb-mini-step' + (st.done ? ' is-done' : ''));
-        if (st.cat) it.style.setProperty('--tb-c', st.cat.color);
-        it.createSpan({ cls: 'tb-step-num', text: String(i + 1) });
-        if (st.file) U.noteLink(this.plugin, it, st.file, `${st.cat.icon} ${st.name}`);
-        else it.createSpan({ text: st.name });
-      });
-      U.button(card, 'Ouvrir le programme →', 'tb-btn-link', () => this.plugin.openPath(s.files.programme));
-      this.map.setRoute(prog.steps.filter((x) => !x.missing), { fit: false });
-    } else {
-      card.createDiv({ cls: 'tb-muted', text: 'Rien de planifié pour ce jour.' });
-      U.button(card, '🗓️ Planifier la journée', 'mod-cta', () => this.plugin.openPath(s.files.programme));
-      this.map.setRoute([], { fit: false });
+    const prog = shown('programme') ? d.programmeFor(day) : null;
+    const routeSteps = prog && prog.steps.length ? prog.steps.filter((x) => !x.missing) : [];
+    if (shown('programme') || shown('journal') || shown('budget')) {
+      const card = r.createDiv('tb-card tb-dash-day');
+      const th = card.createDiv('tb-card-title tb-row');
+      th.createSpan({ text: (day === U.todayISO() ? '☀️ Aujourd’hui — ' : '🗓️ ') + U.cap(U.fmtMedium(day)) + (prog && prog.title ? ` · ${prog.title}` : '') });
+      th.createDiv('tb-grow');
+      if (shown('journal')) U.button(th, '✍️ Journal', 'tb-btn-sm', () => this.plugin.openJournal(day));
+      if (shown('budget')) U.button(th, '💸 Dépense', 'tb-btn-sm', () => new ExpenseModal(this.plugin).open());
+      if (prog && prog.steps.length) {
+        const list = card.createDiv('tb-mini-steps');
+        prog.steps.forEach((st, i) => {
+          const it = list.createDiv('tb-mini-step' + (st.done ? ' is-done' : ''));
+          if (st.cat) it.style.setProperty('--tb-c', st.cat.color);
+          it.createSpan({ cls: 'tb-step-num', text: String(i + 1) });
+          if (st.file) U.noteLink(this.plugin, it, st.file, `${st.cat.icon} ${st.name}`);
+          else it.createSpan({ text: st.name });
+        });
+        U.button(card, 'Ouvrir le programme →', 'tb-btn-link', () => this.plugin.openPath(s.files.programme));
+      } else if (shown('programme')) {
+        card.createDiv({ cls: 'tb-muted', text: 'Rien de planifié pour ce jour.' });
+        U.button(card, '🗓️ Planifier la journée', 'mod-cta', () => this.plugin.openPath(s.files.programme));
+      }
     }
+
+    /* ---- carte de tous les lieux (rubrique « Carte ») */
+    this.mapCard.toggleClass('tb-hidden', !shown('map'));
+    this.map.setRoute(routeSteps, { fit: false });
     this.map.route = null;
     this.map.setPois(pois, { fit: !this.map.fitted });
   }
@@ -9833,7 +9842,7 @@ class TripBuddySettingTab extends PluginSettingTab {
     this.providerEditor(c, ml);
 
     /* ---------------------------------------------------- menu principal */
-    this.heading(c, '🧭 Menu principal', 'Ordre des rubriques de la barre de navigation affichée en haut des pages ; 👁 / 🙈 pour afficher ou masquer une rubrique (ses pages restent accessibles).');
+    this.heading(c, '🧭 Menu principal', 'Ordre des rubriques de la barre de navigation affichée en haut des pages ; 👁 / 🙈 pour afficher ou masquer une rubrique, dans le menu et sur l’accueil (ses pages restent accessibles).');
     this.navOrderEditor(c);
 
     /* -------------------------------------------------- dossiers / fichiers */

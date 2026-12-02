@@ -203,7 +203,7 @@ class TripBuddySettingTab extends PluginSettingTab {
     this.providerEditor(c, ml);
 
     /* ---------------------------------------------------- menu principal */
-    this.heading(c, '🧭 Menu principal', 'Ordre des rubriques de la barre de navigation affichée en haut des pages ; 👁 / 🙈 pour afficher ou masquer une rubrique (ses pages restent accessibles).');
+    this.heading(c, '🧭 Menu principal', 'Ordre des rubriques de la barre de navigation affichée en haut des pages ; 👁 / 🙈 pour afficher ou masquer une rubrique, dans le menu et sur l’accueil (ses pages restent accessibles).');
     this.navOrderEditor(c);
 
     /* -------------------------------------------------- dossiers / fichiers */
